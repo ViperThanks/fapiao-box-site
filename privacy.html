@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>隐私与数据安全承诺 · 票匣</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314533C'/%3E%3Cpath d='M7 16v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M7 16h5l1.5 2.5h5L20 16h5M10 11h12M12 7h8' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --canvas: #f6f4ef;
+        --surface: #ffffff;
+        --border: #e5e0d5;
+        --ink: #1c1917;
+        --ink-secondary: #57524a;
+        --ink-muted: #8a8378;
+        --accent: #14533c;
+        --accent-soft: #eaf3ee;
+        --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.75;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 64px;
+      }
+
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--accent);
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 550;
+        margin-bottom: 24px;
+      }
+
+      .back:hover {
+        text-decoration: underline;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 36px 40px;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 4px 11px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 12.5px;
+        font-weight: 600;
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+
+      .lead {
+        margin: 0 0 28px;
+        color: var(--ink-secondary);
+        font-size: 15.5px;
+      }
+
+      h2 {
+        margin: 26px 0 8px;
+        font-size: 17px;
+        font-weight: 650;
+      }
+
+      p {
+        margin: 0 0 12px;
+        color: var(--ink-secondary);
+      }
+
+      .contact {
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 13.5px;
+        color: var(--ink-muted);
+      }
+
+      .contact a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 550;
+      }
+
+      @media (max-width: 640px) {
+        .card {
+          padding: 26px 22px;
+        }
+        h1 {
+          font-size: 23px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <a href="./index.html" class="back">← 返回票匣首页</a>
+      <article class="card">
+        <span class="pill">本地离线优先</span>
+        <h1>票匣隐私与财税数据安全承诺</h1>
+        <p class="lead">
+          发票里包含公司名称、税号、开票金额和消费记录，我们非常清楚这些信息对个人和企业的敏感程度。因此，票匣从第一天起就坚持「纯本地离线」设计。
+        </p>
+
+        <h2>1. 你的发票文件绝不离开你的电脑</h2>
+        <p>
+          你拖入票匣的 XML、OFD、PDF 发票文件，以及导出的报销 Excel 和 A4 双拼打印稿，全部在你本机浏览器内存中就地完成读取与生成。票匣没有后端文件上传接口，也不会把任何票面内容发送到外部服务器。
+        </p>
+
+        <h2>2. 断网状态下照样完整可用</h2>
+        <p>
+          下载离线单文件版后，你可以直接拔掉网线或关闭 Wi-Fi 双击运行。查重、核对公司抬头、排序、导出 Excel 与带封面的 A4 双拼打印稿均不依赖任何联网服务。
+        </p>
+
+        <h2>3. 本地仅保存激活状态</h2>
+        <p>
+          当你输入永久版激活码后，浏览器仅会在你本机保存激活码以便下次打开无需重复粘贴；票匣不埋设第三方统计追踪代码，不收集个人身份信息，也不会读取你未主动拖入的电脑文件。
+        </p>
+
+        <h2>4. 随时清空无残留</h2>
+        <p>
+          刷新或关闭票匣页面后，当前导入的所有发票列表会立即从内存中释放，不在电脑留下临时发票副本。
+        </p>
+
+        <div class="contact">
+          如有任何隐私疑问、企业采购咨询或售后需求，欢迎联系：
+          <a href="mailto:support@viper.mom">support@viper.mom</a>
+        </div>
+      </article>
+    </div>
+  </body>
+</html>

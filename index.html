@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>票匣 · 数电发票报销整理箱 — 3 秒汇总 Excel、查重、核对抬头与 A4 双拼打印</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314533C'/%3E%3Cpath d='M7 16v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M7 16h5l1.5 2.5h5L20 16h5M10 11h12M12 7h8' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="纯本地离线运行的数电发票报销整理工具。拖入 XML、OFD、PDF 发票，3 秒自动汇总标准报销 Excel、拦截重报、核对公司抬头，一键生成 A4 双拼打印稿与报销粘贴封面。"
+    />
+    <style>
+      :root {
+        --canvas: #f6f4ef;
+        --surface: #ffffff;
+        --surface-subtle: #faf9f6;
+        --surface-warm: #f1ede4;
+        --border: #e5e0d5;
+        --border-strong: #d4cdc0;
+        --ink: #1c1917;
+        --ink-secondary: #57524a;
+        --ink-muted: #8a8378;
+        --accent: #14533c;
+        --accent-hover: #0e3f2d;
+        --accent-soft: #eaf3ee;
+        --accent-border: #c5dfd0;
+        --danger: #c43628;
+        --danger-soft: #fdf1ef;
+        --danger-border: #f1cbc6;
+        --warn: #9a5b13;
+        --warn-soft: #fef3c7;
+        --warn-border: #f59e0b;
+        --radius-xl: 18px;
+        --radius-lg: 14px;
+        --radius-md: 10px;
+        --radius-sm: 7px;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'SF Mono', 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        border: none;
+        background: none;
+        padding: 0;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 28px;
+      }
+
+      /* Top Nav */
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(246, 244, 239, 0.9);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .nav-inner {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--accent);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .brand-name {
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-tag {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        font-size: 14px;
+        color: var(--ink-secondary);
+        font-weight: 500;
+      }
+
+      .nav-links a:hover {
+        color: var(--ink);
+      }
+
+      .nav-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 36px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 13.5px;
+        font-weight: 550;
+        transition: background-color 160ms var(--ease);
+      }
+
+      .nav-cta:hover {
+        background: var(--accent-hover);
+      }
+
+      /* Buttons */
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 46px;
+        padding: 0 24px;
+        border-radius: var(--radius-md);
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        transition: background-color 160ms var(--ease), transform 120ms var(--ease);
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-primary:active {
+        transform: scale(0.985);
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 46px;
+        padding: 0 22px;
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--border-strong);
+        font-size: 15px;
+        font-weight: 550;
+        transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+      }
+
+      .btn-secondary:hover {
+        background: var(--surface-subtle);
+        border-color: var(--ink-muted);
+      }
+
+      /* Hero Section */
+      .hero {
+        padding: 56px 0 64px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.02fr 1.08fr;
+        gap: 44px;
+        align-items: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 13px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 550;
+        margin-bottom: 20px;
+      }
+
+      .hero-title {
+        margin: 0 0 18px;
+        font-size: 44px;
+        line-height: 1.18;
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+      }
+
+      .hero-title .hl {
+        color: var(--accent);
+      }
+
+      .hero-desc {
+        margin: 0 0 28px;
+        font-size: 16.5px;
+        line-height: 1.68;
+        color: var(--ink-secondary);
+        max-width: 500px;
+      }
+
+      .hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+      }
+
+      .hero-trust {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+
+      .hero-trust span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .hero-trust svg {
+        color: var(--accent);
+      }
+
+      /* Crisp Workbench Preview Mockup */
+      .preview-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xl);
+        overflow: hidden;
+        box-shadow: 0 22px 54px rgba(28, 25, 23, 0.08);
+      }
+
+      .preview-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 16px;
+        background: var(--surface-subtle);
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .preview-dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .preview-dots i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--border-strong);
+        display: block;
+      }
+
+      .preview-stats {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .pstat {
+        padding: 14px 16px;
+      }
+
+      .pstat + .pstat {
+        border-left: 1px solid var(--border);
+      }
+
+      .pstat-k {
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+
+      .pstat-v {
+        font-size: 21px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        margin-top: 2px;
+        line-height: 1.2;
+      }
+
+      .pstat-v.green {
+        color: var(--accent);
+      }
+
+      .pstat-v.red {
+        color: var(--danger);
+      }
+
+      .pstat-v.amber {
+        color: var(--warn);
+      }
+
+      .preview-alerts {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .palert {
+        padding: 8px 16px;
+        font-size: 12px;
+        font-weight: 550;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .palert span:last-child {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .palert.is-red {
+        background: var(--danger-soft);
+        color: var(--danger);
+        border-color: var(--danger-border);
+      }
+
+      .palert.is-amber {
+        background: #fcf5e8;
+        color: var(--warn);
+        border-color: #edd9b4;
+      }
+
+      .preview-rows {
+        padding: 4px 0;
+      }
+
+      .prow {
+        display: grid;
+        grid-template-columns: 88px 1fr auto;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--border);
+        font-size: 12.5px;
+      }
+
+      .prow:last-child {
+        border-bottom: none;
+      }
+
+      .prow.is-dup {
+        background: #fff6f5;
+        box-shadow: inset 3px 0 0 var(--danger);
+      }
+
+      .prow.is-mismatch {
+        background: #fffdf7;
+        box-shadow: inset 3px 0 0 #d97706;
+      }
+
+      .pbadge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        width: fit-content;
+      }
+
+      .pbadge.ok {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .pbadge.amber {
+        background: var(--warn-soft);
+        color: #92400e;
+        border: 1px solid var(--warn-border);
+      }
+
+      .pbadge.red {
+        background: var(--danger-soft);
+        color: var(--danger);
+        border: 1px solid var(--danger-border);
+      }
+
+      .prow-main strong {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .prow-main span {
+        display: block;
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+
+      .prow-main span.warn-txt {
+        color: #92400e;
+        font-weight: 550;
+      }
+
+      .prow-amt {
+        font-family: var(--font-mono);
+        font-weight: 650;
+        font-size: 13px;
+        text-align: right;
+      }
+
+      .prow.is-dup .prow-amt {
+        color: var(--danger);
+        text-decoration: line-through;
+      }
+
+      .preview-foot {
+        padding: 11px 16px;
+        background: var(--surface-subtle);
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--ink-secondary);
+      }
+
+      .pchip-row {
+        display: flex;
+        gap: 6px;
+      }
+
+      .pchip {
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+
+      .pchip.green {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .pchip.outline {
+        background: #ffffff;
+        border: 1px solid var(--border-strong);
+        color: var(--ink);
+      }
+
+      /* Section Common */
+      .section {
+        padding: 58px 0;
+        border-top: 1px solid var(--border);
+      }
+
+      .section-head {
+        margin-bottom: 32px;
+      }
+
+      .section-title {
+        margin: 0 0 8px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+
+      .section-sub {
+        margin: 0;
+        font-size: 15px;
+        color: var(--ink-secondary);
+      }
+
+      /* Before / After Comparison */
+      .compare-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+
+      .compare-card {
+        border-radius: var(--radius-lg);
+        padding: 28px 30px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .compare-card.is-before {
+        background: #fcfaf7;
+      }
+
+      .compare-card.is-after {
+        border: 1.5px solid var(--accent);
+        box-shadow: 0 14px 36px rgba(20, 83, 60, 0.07);
+      }
+
+      .compare-tag {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 14px;
+      }
+
+      .is-before .compare-tag {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .is-after .compare-tag {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .compare-card h3 {
+        margin: 0 0 18px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      .compare-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+
+      .compare-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 14.5px;
+        color: var(--ink-secondary);
+      }
+
+      .is-after .compare-list li {
+        color: var(--ink);
+      }
+
+      .compare-icon {
+        flex-shrink: 0;
+        margin-top: 3px;
+      }
+
+      .is-before .compare-icon {
+        color: var(--danger);
+      }
+
+      .is-after .compare-icon {
+        color: var(--accent);
+      }
+
+      /* 4 Highlights Hairline Grid */
+      .feature-sheet {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        overflow: hidden;
+      }
+
+      .feature-cell {
+        padding: 28px 30px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .feature-cell:nth-child(odd) {
+        border-right: 1px solid var(--border);
+      }
+
+      .feature-cell:nth-last-child(-n + 2) {
+        border-bottom: none;
+      }
+
+      .feature-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+      }
+
+      .feature-cell h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        font-weight: 650;
+      }
+
+      .feature-cell p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--ink-secondary);
+      }
+
+      /* Pricing */
+      .pricing-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+
+      .price-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 28px 26px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .price-card.is-featured {
+        border: 2px solid var(--accent);
+        position: relative;
+        box-shadow: 0 16px 40px rgba(20, 83, 60, 0.08);
+      }
+
+      .price-ribbon {
+        position: absolute;
+        top: -12px;
+        right: 20px;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 11px;
+        border-radius: 999px;
+      }
+
+      .price-name {
+        font-size: 17px;
+        font-weight: 700;
+        margin: 0 0 6px;
+      }
+
+      .price-desc {
+        font-size: 13.5px;
+        color: var(--ink-muted);
+        margin: 0 0 18px;
+      }
+
+      .price-num {
+        font-size: 36px;
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+        margin-bottom: 20px;
+      }
+
+      .price-num span {
+        font-size: 13px;
+        font-weight: 450;
+        color: var(--ink-muted);
+        margin-left: 6px;
+      }
+
+      .price-features {
+        list-style: none;
+        padding: 18px 0;
+        margin: 0 0 22px;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 14px;
+        color: var(--ink-secondary);
+        flex: 1;
+      }
+
+      .price-features li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .price-features svg {
+        color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .buy-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .buy-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .btn-buy-sm {
+        height: 40px;
+        border-radius: var(--radius-sm);
+        font-size: 13.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+      }
+
+      .btn-buy-sm.primary {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-buy-sm.primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-buy-sm.outline {
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--border-strong);
+      }
+
+      .btn-buy-sm.outline:hover {
+        background: var(--surface-subtle);
+      }
+
+      /* 3-Step Visual Guide + FAQ */
+      .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 32px;
+      }
+
+      .step-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 22px 24px;
+      }
+
+      .step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 12px;
+      }
+
+      .step-card h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        font-weight: 650;
+      }
+
+      .step-card p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--ink-secondary);
+      }
+
+      .faq-list {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+
+      .faq-item {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .faq-item:last-child {
+        border-bottom: none;
+      }
+
+      .faq-item summary {
+        list-style: none;
+        padding: 18px 24px;
+        font-size: 15.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .faq-item summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .faq-item summary::after {
+        content: '+';
+        font-size: 20px;
+        font-weight: 400;
+        color: var(--ink-muted);
+      }
+
+      .faq-item[open] summary::after {
+        content: '−';
+        color: var(--accent);
+      }
+
+      .faq-answer {
+        padding: 0 24px 18px;
+        font-size: 14.5px;
+        color: var(--ink-secondary);
+        line-height: 1.7;
+      }
+
+      /* Footer */
+      .footer {
+        border-top: 1px solid var(--border);
+        padding: 32px 0 42px;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+
+      .footer-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .footer-links a:hover {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+
+      /* Purchase Fallback Modal (Zero 404 guarantee when channel URLs not yet filled) */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(28, 25, 23, 0.45);
+        backdrop-filter: blur(2px);
+        z-index: 60;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .modal-backdrop.is-open {
+        display: flex;
+      }
+
+      .modal-box {
+        width: 100%;
+        max-width: 440px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        box-shadow: 0 24px 60px rgba(28, 25, 23, 0.2);
+      }
+
+      .modal-box h3 {
+        margin: 0 0 10px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      .modal-box p {
+        margin: 0 0 18px;
+        font-size: 14px;
+        color: var(--ink-secondary);
+        line-height: 1.65;
+      }
+
+      .email-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        border-radius: var(--radius-md);
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        margin-bottom: 18px;
+        font-family: var(--font-mono);
+        font-size: 14px;
+      }
+
+      .copy-btn {
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--accent);
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: var(--accent-soft);
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      @media (max-width: 960px) {
+        .hero-grid,
+        .compare-grid,
+        .pricing-grid,
+        .steps-grid,
+        .feature-sheet {
+          grid-template-columns: 1fr;
+        }
+        .feature-cell:nth-child(odd) {
+          border-right: none;
+        }
+        .feature-cell:nth-last-child(-n + 2) {
+          border-bottom: 1px solid var(--border);
+        }
+        .feature-cell:last-child {
+          border-bottom: none;
+        }
+        .hero-title {
+          font-size: 34px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .container {
+          padding: 0 18px;
+        }
+        .nav-links {
+          display: none;
+        }
+        .hero {
+          padding: 34px 0 44px;
+        }
+        .hero-title {
+          font-size: 30px;
+        }
+        .hero-actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .preview-stats {
+          grid-template-columns: 1fr 1fr;
+        }
+        .pstat:last-child {
+          grid-column: span 2;
+          border-left: none;
+          border-top: 1px solid var(--border);
+        }
+        .prow {
+          grid-template-columns: 76px 1fr auto;
+          padding: 9px 12px;
+        }
+        .section {
+          padding: 42px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="container nav-inner">
+        <a href="./index.html" class="brand">
+          <div class="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+              <path d="M4 12h4.2a1 1 0 0 1 .9.55l.8 1.6a1 1 0 0 0 .9.55h2.4a1 1 0 0 0 .9-.55l.8-1.6a1 1 0 0 1 .9-.55H20" />
+              <path d="M7 7h10" />
+              <path d="M9 4h6" />
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">票匣</span>
+            <span class="brand-tag">数电发票报销整理箱</span>
+          </div>
+        </a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#compare">效率对比</a>
+          <a href="#pricing">一次买断</a>
+          <a href="#faq">1 分钟上手</a>
+          <a href="./privacy.html">隐私承诺</a>
+        </nav>
+        <a href="./app.html" class="nav-cta" data-action="try-online">免费试跑</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="eyebrow">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z" />
+                <path d="M9.5 12.2l1.8 1.8 3.6-3.8" />
+              </svg>
+              <span>纯本地离线运行 · 发票文件绝不上传云端</span>
+            </div>
+            <h1 class="hero-title">
+              报销贴票 40 分钟，<br />现在 <span class="hl">3 秒搞定</span>
+            </h1>
+            <p class="hero-desc">
+              拖入数电发票文件夹，自动算清金额、标红重复报销、亮黄灯提醒错抬头，一键导出报销 Excel 与带封面的 A4 双拼打印稿。
+            </p>
+            <div class="hero-actions">
+              <a href="./app.html" class="btn-primary" data-action="try-online">
+                立即免费试跑（3 张内全功能导出）
+              </a>
+              <a
+                href="./app.html"
+                download="票匣-数电发票整理箱-离线版.html"
+                class="btn-secondary"
+                data-action="download-offline"
+              >
+                下载离线单文件版
+              </a>
+            </div>
+            <div class="hero-trust">
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                双击即用免安装
+              </span>
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                断网照样跑
+              </span>
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                Windows / Mac 通用
+              </span>
+            </div>
+          </div>
+
+          <!-- Crisp Live-Style Workbench Visual -->
+          <div class="preview-card" aria-label="票匣工作台实景示意">
+            <div class="preview-bar">
+              <div class="preview-dots"><i></i><i></i><i></i></div>
+              <span>票匣 · 报销抬头：杭州星河数智科技有限公司</span>
+            </div>
+            <div class="preview-stats">
+              <div class="pstat">
+                <div class="pstat-k">去重后有效报销总额</div>
+                <div class="pstat-v green">¥5,713.50</div>
+              </div>
+              <div class="pstat">
+                <div class="pstat-k">重复拦截</div>
+                <div class="pstat-v red">1 张已剔除</div>
+              </div>
+              <div class="pstat">
+                <div class="pstat-k">抬头核验</div>
+                <div class="pstat-v amber">1 张不符</div>
+              </div>
+            </div>
+            <div class="preview-alerts">
+              <div class="palert is-red">
+                <span>发现 1 张重复发票，已自动从有效报销合计中剔除</span>
+                <span>一键移除</span>
+              </div>
+              <div class="palert is-amber">
+                <span>发现 1 张个人抬头发票，避免贴完被财务退单</span>
+                <span>只看错抬头</span>
+              </div>
+            </div>
+            <div class="preview-rows">
+              <div class="prow">
+                <span class="pbadge ok">正常</span>
+                <div class="prow-main">
+                  <strong>杭州云算网络科技有限公司</strong>
+                  <span>*信息技术服务*云服务器月度算力包 · 2026-12-19</span>
+                </div>
+                <div class="prow-amt">¥2,400.00</div>
+              </div>
+              <div class="prow is-mismatch">
+                <span class="pbadge amber">抬头不符</span>
+                <div class="prow-main">
+                  <strong>上海顺丰速运有限公司</strong>
+                  <span class="warn-txt">购方抬头：个人（与本公司抬头不一致）</span>
+                </div>
+                <div class="prow-amt">¥320.50</div>
+              </div>
+              <div class="prow">
+                <span class="pbadge ok">正常</span>
+                <div class="prow-main">
+                  <strong>上海浦东滨江大酒店有限公司</strong>
+                  <span>*住宿服务*标准大床房住宿费 · 2026-12-18</span>
+                </div>
+                <div class="prow-amt">¥1,580.00</div>
+              </div>
+              <div class="prow is-dup">
+                <span class="pbadge red">重复 · 剔除</span>
+                <div class="prow-main">
+                  <strong>北京博远办公用品商贸有限公司</strong>
+                  <span>同号重复副本 · 已自动跳过打印与汇总</span>
+                </div>
+                <div class="prow-amt">¥520.00</div>
+              </div>
+            </div>
+            <div class="preview-foot">
+              <span>已勾选：附报销粘贴汇总封面页（含大写金额与签字栏）</span>
+              <div class="pchip-row">
+                <span class="pchip outline">A4 双拼</span>
+                <span class="pchip green">导出 Excel</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Before vs After -->
+      <section class="section" id="compare">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title">为什么财务和打工人用一次就回不去</h2>
+            <p class="section-sub">把最容易出错、最磨人的机械贴票步骤，一次压缩成 3 秒。</p>
+          </div>
+          <div class="compare-grid">
+            <div class="compare-card is-before">
+              <span class="compare-tag">以前手动报销 · 约 40 分钟</span>
+              <h3>手抄易错，还怕月底被退回重做</h3>
+              <ul class="compare-list">
+                <li>
+                  <span class="compare-icon">✕</span>
+                  <span>PDF、OFD、XML 混在一个文件夹，逐张点开手抄发票号、税额和总价</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✕</span>
+                  <span>重命名或发错文件导致重复报销，交上去被财务打回扣绩效</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✕</span>
+                  <span>一不小心混进个人抬头或别家公司抬头，贴好纸才发现报不了</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✕</span>
+                  <span>一页 A4 只打一张票浪费纸，手工排版拼图、手写汇总封面耗掉半小时</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="compare-card is-after">
+              <span class="compare-tag">用票匣整理 · 仅需 3 秒</span>
+              <h3>自动算账、双保险核验，打完直接钉交财务</h3>
+              <ul class="compare-list">
+                <li>
+                  <span class="compare-icon">✓</span>
+                  <span>整个文件夹一键拖入，三格式自动提取明细，按日期或金额排序导出标准 Excel</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✓</span>
+                  <span>同号重复发票立刻标红拦截，红字负数冲红自动扣减，合计绝不算错</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✓</span>
+                  <span>自动识别本公司报销抬头，个人票与错抬头票当场亮琥珀黄灯提醒</span>
+                </li>
+                <li>
+                  <span class="compare-icon">✓</span>
+                  <span>一键生成 A4 双拼打印稿 + 裁剪虚线 + 报销粘贴汇总封面（含大写总额与签字栏）</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Core Highlights -->
+      <section class="section">
+        <div class="container">
+          <div class="feature-sheet">
+            <div class="feature-cell">
+              <div class="feature-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9" /><path d="M12 8v4.5" /><path d="M12 16h.01" /></svg>
+              </div>
+              <h3>同号查重 + 红字冲抵不误判</h3>
+              <p>重复副本自动标红并从总金额里踢出去；遇到红字负数发票自动按冲减计算，账目清清楚楚。</p>
+            </div>
+            <div class="feature-cell">
+              <div class="feature-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4" /></svg>
+              </div>
+              <h3>公司抬头一致性自动核验</h3>
+              <p>自动找出本批次的公司抬头，也支持手动修改；任何个人票或错抬头票一眼标黄，告别贴完返工。</p>
+            </div>
+            <div class="feature-cell">
+              <div class="feature-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 9V4h12v5" /><rect x="4" y="9" width="16" height="8" rx="2" /><path d="M7 14h10v6H7z" /></svg>
+              </div>
+              <h3>A4 双拼打印 + 报销粘贴封面</h3>
+              <p>每张 A4 居中排两张票，省一半打印纸；可选附首页报销汇总封面，含大写金额与签字栏，打印即交。</p>
+            </div>
+            <div class="feature-cell">
+              <div class="feature-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z" /><path d="M9.5 12.2l1.8 1.8 3.6-3.8" /></svg>
+              </div>
+              <h3>全程离线，财务数据零外泄</h3>
+              <p>不用注册账号、不用连公司内网以外的任何服务器，所有发票都在你自己电脑浏览器里瞬间算完。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section class="section" id="pricing">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title">先免费试顺手，一次买断永久用</h2>
+            <p class="section-sub">不搞按月续费套路，没有广告弹窗，买一次终身离线使用。</p>
+          </div>
+          <div class="pricing-grid">
+            <div class="price-card">
+              <h3 class="price-name">免费体验版</h3>
+              <p class="price-desc">先用真发票跑一遍，满意再买</p>
+              <div class="price-num">¥0<span>无需注册</span></div>
+              <ul class="price-features">
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  3 张以内全功能免费导出
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  完整体验 Excel、A4 双拼与报销封面
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  不限张数在线查重与抬头核验
+                </li>
+              </ul>
+              <a href="./app.html" class="btn-secondary" style="width:100%" data-action="try-online">
+                立即免费试跑
+              </a>
+            </div>
+
+            <div class="price-card is-featured">
+              <span class="price-ribbon">最受欢迎</span>
+              <h3 class="price-name">单机永久版</h3>
+              <p class="price-desc">适合职场人、出差报销与兼职会计</p>
+              <div class="price-num" data-price="single">¥29.9<span>一次买断</span></div>
+              <ul class="price-features">
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  解锁不限张数批量汇总与导出
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  含 Excel 报销表 + A4 双拼 + 粘贴封面
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  离线激活码永久有效，绝不二次收费
+                </li>
+              </ul>
+              <div class="buy-stack">
+                <div class="buy-row">
+                  <button type="button" class="btn-buy-sm primary" data-buy="afdian" data-tier="单机永久版（¥29.9）">
+                    爱发电买断
+                  </button>
+                  <button type="button" class="btn-buy-sm outline" data-buy="xianyu" data-tier="单机永久版（¥29.9）">
+                    闲鱼拍单
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="price-card">
+              <h3 class="price-name">多机团队版</h3>
+              <p class="price-desc">适合财务室、行政与小微企业多人共用</p>
+              <div class="price-num" data-price="team">¥59<span>一次买断</span></div>
+              <ul class="price-features">
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  公司多台办公电脑通用，全功能解锁
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  含单机版全部功能与后续小版本升级
+                </li>
+                <li>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  特殊票样优先兼容支持
+                </li>
+              </ul>
+              <div class="buy-stack">
+                <div class="buy-row">
+                  <button type="button" class="btn-buy-sm primary" data-buy="afdian" data-tier="多机团队版（¥59）">
+                    爱发电买断
+                  </button>
+                  <button type="button" class="btn-buy-sm outline" data-buy="xianyu" data-tier="多机团队版（¥59）">
+                    闲鱼拍单
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1-Min Beginner Guide & FAQ -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title">1 分钟上手指南与常见疑问</h2>
+            <p class="section-sub">不需要任何电脑基础，三步就能把一叠电子发票整理得明明白白。</p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">1</div>
+              <h3>打开网页或双击离线文件</h3>
+              <p>直接点本页「免费试跑」，或把离线版保存到桌面双击打开，无需安装、不弹杀毒警告。</p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">2</div>
+              <h3>把发票文件夹整个拖进去</h3>
+              <p>不管是 XML、OFD 还是 PDF，拖进去瞬间出账单；重报标红、错抬头亮黄灯一目了然。</p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">3</div>
+              <h3>导出报销表与双拼打印稿</h3>
+              <p>按日期或金额排好序，勾选「附报销粘贴汇总封面页」，打印出来直接钉在发票最上面交财务。</p>
+            </div>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item" open>
+              <summary>我的发票信息会上传到服务器吗？公司财务数据安全吗？</summary>
+              <div class="faq-answer">
+                绝对不会上传。票匣的所有读取、查重、算账和导出都在你自己电脑的浏览器里就地完成，连网线拔掉都能照常使用。你的发票明细不会经过任何外部服务器。
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>为什么离线版是一个单独的网页文件，而不是常见的安装程序？</summary>
+              <div class="faq-answer">
+                很多公司办公电脑禁止装外来软件，还会被杀毒软件误报拦截。做成单个离线网页文件，双击就能直接用电脑自带的浏览器打开，Windows 和 Mac 通用，不写系统目录、干干净净。
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>遇到扫描件图片发票、或者个别排版特殊的 PDF 没识别全怎么办？</summary>
+              <div class="faq-answer">
+                遇到缺少文字信息的扫描件时，票匣会自动亮黄色提醒，双击那一行就能直接手填金额和发票号，保存后自动重新算总账并正常参与查重和导出。
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>买断之后怎么激活？以后还要续费吗？</summary>
+              <div class="faq-answer">
+                下单后会拿到一串以 PX- 开头的离线激活码，在票匣右上角点「解锁永久版」粘贴进去即可立刻解锁不限张数。一次买断永久有效，没有年费和订阅。售后或特殊票样反馈可随时发邮件到
+                <a href="mailto:support@viper.mom" style="color:var(--accent);font-weight:600">support@viper.mom</a>。
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div>票匣 · 数电发票本地报销整理箱 · 纯本地离线，不收集任何个人与企业财税数据</div>
+        <div class="footer-links">
+          <a href="./app.html" data-action="try-online">在线免费试跑</a>
+          <a href="./privacy.html">隐私承诺</a>
+          <a href="mailto:support@viper.mom">联系支持 support@viper.mom</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Graceful fallback modal when channel purchase links are not yet configured -->
+    <div class="modal-backdrop" id="buy-fallback-modal" role="dialog" aria-modal="true" aria-labelledby="buy-modal-title">
+      <div class="modal-box">
+        <h3 id="buy-modal-title">获取票匣永久版激活码</h3>
+        <p id="buy-modal-desc">
+          该渠道直达链接正在更新中。你可以先免费试跑 3 张发票，或直接发邮件告知所需版本，我们将在工作日快速发送离线激活码。
+        </p>
+        <div class="email-pill">
+          <span id="buy-email-text">support@viper.mom</span>
+          <button type="button" class="copy-btn" id="btn-copy-email">复制邮箱</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" style="height:40px;padding:0 16px;font-size:14px" id="btn-close-buy-modal">
+            先免费试跑
+          </button>
+          <a href="mailto:support@viper.mom" class="btn-primary" style="height:40px;padding:0 18px;font-size:14px" id="btn-mailto-buy">
+            发邮件获取激活码
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /**
+       * 集中渠道配置：填写真实爱发电 / 闲鱼商品链接后自动直达；
+       * 留空时自动优雅兜底至 support@viper.mom，确保全站零 404 死链。
+       */
+      const SITE_CONFIG = {
+        onlineTryUrl: './app.html',
+        downloadFileUrl: './app.html',
+        downloadFileName: '票匣-数电发票整理箱-离线版.html',
+        afdianUrl: '',
+        xianyuUrl: '',
+        supportEmail: 'support@viper.mom',
+        singlePrice: '¥29.9',
+        teamPrice: '¥59'
+      };
+
+      (function initSite() {
+        document.querySelectorAll('[data-action="try-online"]').forEach((el) => {
+          el.setAttribute('href', SITE_CONFIG.onlineTryUrl);
+        });
+        document.querySelectorAll('[data-action="download-offline"]').forEach((el) => {
+          el.setAttribute('href', SITE_CONFIG.downloadFileUrl);
+          el.setAttribute('download', SITE_CONFIG.downloadFileName);
+        });
+
+        const modal = document.getElementById('buy-fallback-modal');
+        const modalTitle = document.getElementById('buy-modal-title');
+        const modalDesc = document.getElementById('buy-modal-desc');
+        const emailText = document.getElementById('buy-email-text');
+        const mailtoBtn = document.getElementById('btn-mailto-buy');
+        const copyBtn = document.getElementById('btn-copy-email');
+        const closeBtn = document.getElementById('btn-close-buy-modal');
+
+        function openFallbackModal(channelLabel, tierLabel) {
+          modalTitle.textContent = '获取 ' + tierLabel;
+          modalDesc.textContent =
+            channelLabel +
+            '直达链接正在更新中。你可以先在页面免费试跑 3 张发票，或直接发邮件至下方邮箱，备注「' +
+            tierLabel +
+            '」即可获取永久离线激活码。';
+          emailText.textContent = SITE_CONFIG.supportEmail;
+          const subject = encodeURIComponent('获取票匣激活码 - ' + tierLabel);
+          mailtoBtn.setAttribute('href', 'mailto:' + SITE_CONFIG.supportEmail + '?subject=' + subject);
+          modal.classList.add('is-open');
+        }
+
+        function closeFallbackModal() {
+          modal.classList.remove('is-open');
+        }
+
+        document.querySelectorAll('[data-buy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const channel = btn.getAttribute('data-buy');
+            const tier = btn.getAttribute('data-tier') || '永久版';
+            const targetUrl = channel === 'afdian' ? SITE_CONFIG.afdianUrl : SITE_CONFIG.xianyuUrl;
+            if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+              window.open(targetUrl, '_blank', 'noopener,noreferrer');
+            } else {
+              openFallbackModal(channel === 'afdian' ? '爱发电' : '闲鱼', tier);
+            }
+          });
+        });
+
+        closeBtn.addEventListener('click', closeFallbackModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeFallbackModal();
+        });
+
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(SITE_CONFIG.supportEmail);
+            copyBtn.textContent = '已复制';
+            setTimeout(() => {
+              copyBtn.textContent = '复制邮箱';
+            }, 1800);
+          } catch {
+            copyBtn.textContent = SITE_CONFIG.supportEmail;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
